@@ -1,8 +1,8 @@
-use std::borrow::Cow;
-use std::collections::{HashSet, VecDeque};
 use heed::{BytesDecode, BytesEncode};
 use serde::{Deserialize, Serialize};
-use crate::accounting::account::Account;
+use std::borrow::Cow;
+use std::collections::HashSet;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Club {
@@ -20,8 +20,21 @@ pub struct ClubCreation {
 }
 
 impl ClubCreation {
-    pub fn into_club_appllication(id: u64) -> ClubCreation {
-        
+    pub fn into_club(self, id: u64) -> Club {
+        let created = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        let member_ids = self.owner_id.clone();
+
+        Club {
+            id,
+            created,
+            name: self.name,
+            owner_id: self.owner_id,
+            member_ids,
+        }
     }
 }
 
@@ -39,9 +52,8 @@ impl<'a> BytesDecode<'a> for Club {
     type DItem = Self;
 
     fn bytes_decode(bytes: &'a [u8]) -> Result<Self::DItem, Box<dyn std::error::Error + Send + Sync>> {
-        // Modern bincode 2.0 implementation
         let config = bincode::config::standard();
-        let (account, _) = bincode::serde::decode_from_slice(bytes, config)?;
-        Ok(account)
+        let (club, _) = bincode::serde::decode_from_slice(bytes, config)?;
+        Ok(club)
     }
 }

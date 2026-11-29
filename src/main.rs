@@ -7,6 +7,7 @@ use crate::accounting::login::api::finish::login_finish;
 use crate::accounting::login::api::start::login_start;
 use crate::accounting::signup::api::finish::signup_finish;
 use crate::accounting::signup::api::start::signup_start;
+use crate::clubs::api::create_club_request::create_club;
 use crate::clubs::clubiddb::ClubIdDB;
 use crate::clubs::clubsdb::ClubsDB;
 use axum::routing::post;
@@ -108,9 +109,10 @@ async fn main() {
     let app = Router::new()
         .route("/api/signup/start", post(signup_start))
         .route("/api/signup/finish", post(signup_finish))
-        .layer(GovernorLayer::new(signup_governor))
+        .route("/api/clubs/create", post(create_club))
         .route("/auth/login/start", post(login_start))
         .route("/auth/login/finish", post(login_finish))
+        .layer(GovernorLayer::new(signup_governor))
         .layer(Extension(Arc::new(state)));
 
     let listener = match TcpListener::bind("0.0.0.0:12212").await {

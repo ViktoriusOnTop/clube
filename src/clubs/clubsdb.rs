@@ -44,7 +44,7 @@ impl ClubsDB {
     pub fn create_club(&self, club_creation: ClubCreation) -> heed::Result<u64> {
         let mut wtxn = self.env.write_txn()?;
 
-        let id = self.db.last(&wtxn)?.map_or(0, |(last_id, _)| last_id + 1);
+        let id = self.db.last(&wtxn)?.map_or(1, |(last_id, _)| last_id + 1);
 
         let club = club_creation.into_club(id);
         self.db.put(&mut wtxn, &id, &club)?;

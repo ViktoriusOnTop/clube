@@ -1,4 +1,4 @@
-use crate::Role;
+use crate::accounting::jwt::Role;
 use heed::{BytesDecode, BytesEncode};
 use opaque_ke::argon2::Argon2;
 use opaque_ke::{ServerRegistration, ciphersuite::CipherSuite};

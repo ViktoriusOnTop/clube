@@ -10,6 +10,9 @@ use crate::accounting::signup::api::start::signup_start;
 use crate::clubs::api::create_club_request::create_club;
 use crate::clubs::clubiddb::ClubIdDB;
 use crate::clubs::clubsdb::ClubsDB;
+use crate::clubs::api::approve_club::approve_club;
+use crate::clubs::api::clubs_to_approve::clubs_to_approve;
+use axum::routing::{get, post};
 use axum::routing::post;
 use axum::{Extension, Router};
 use axum_governor::{nz, GovernorConfigBuilder, GovernorLayer, PeerIp, Quota};
@@ -110,6 +113,8 @@ async fn main() {
         .route("/api/signup/start", post(signup_start))
         .route("/api/signup/finish", post(signup_finish))
         .route("/api/clubs/create", post(create_club))
+        .route("/api/clubs/pending", get(clubs_to_approve))
+        .route("/api/clubs/approve", post(approve_club))
         .route("/auth/login/start", post(login_start))
         .route("/auth/login/finish", post(login_finish))
         .layer(GovernorLayer::new(signup_governor))

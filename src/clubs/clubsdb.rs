@@ -4,6 +4,7 @@ use heed::types::U64;
 use heed::{CommitOrAbort, Database, Env, EnvOpenOptions};
 use std::fs;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct ClubsDB {
     pub(crate) env: Env,
@@ -56,5 +57,35 @@ impl ClubsDB {
     pub fn find_club(&self, id: u64) -> heed::Result<Option<Club>> {
         let rtxn = self.env.read_txn()?;
         self.db.get(&rtxn, &id)
+    }
+
+    pub fn pending_clubs(&self) -> heed::Result<Vec<Club>> {
+        let rtxn = self.env.read_txn()?;
+        let mut clubs = Vec::new();
+        for entry in self.db.iter(&rtxn)? {
+            let club = entry?.1;
+            if !club.is_approved {
+                clubs.push(club);
+            }
+        }
+        clubs.sort_by_key(|club| club.created);
+        Ok(clubs)
+    }
+
+    pub fn approve_club(&self, id: u64, approved_by: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        club.is_approved = true;
+        club.approved_at = Some(now);
+        club.approved_by = Some(approved_by);
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
     }
 }

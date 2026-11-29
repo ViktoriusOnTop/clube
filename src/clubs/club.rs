@@ -11,6 +11,9 @@ pub struct Club {
     pub name: String,
     pub owner_id: HashSet<u64>,
     pub member_ids: HashSet<u64>,
+    pub is_approved: bool,
+    pub approved_at: Option<u64>,
+    pub approved_by: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,6 +37,9 @@ impl ClubCreation {
             name: self.name,
             owner_id: self.owner_id,
             member_ids,
+            is_approved: false,
+            approved_at: None,
+            approved_by: None,
         }
     }
 }

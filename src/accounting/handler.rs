@@ -7,6 +7,24 @@ pub struct AuthUser {
     pub role: Role,
 }
 
+pub struct AuthAdmin {
+    pub user_id: u64,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for AuthAdmin {
+    type Rejection = (StatusCode, String);
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let user = AuthUser::from_request_parts(parts, state).await?;
+        if user.role != Role::Admin {
+            return Err((StatusCode::FORBIDDEN, "admin role required".to_string()));
+        }
+        Ok(AuthAdmin {
+            user_id: user.user_id,
+        })
+    }
+}
+
 impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
     type Rejection = (StatusCode, String);
 

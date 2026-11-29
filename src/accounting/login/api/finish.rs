@@ -1,6 +1,6 @@
+use crate::AppState;
 use crate::accounting::account::DefaultCipherSuite;
 use crate::accounting::jwt::create_jwt;
-use crate::AppState;
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use opaque_ke::{CredentialFinalization, ServerLoginParameters};
@@ -33,16 +33,15 @@ pub async fn login_finish(
             "session expired or invalid transaction id".to_string(),
         ))?;
 
-    let credential_finalization =
-        CredentialFinalization::<DefaultCipherSuite>::deserialize(&payload.ke3_bytes).map_err(
-
-            |e| {
-                (
-                    StatusCode::BAD_REQUEST,
-                    format!("invalid KE3 packet signature structure: {}", e),
-                )
-            },
-        )?;
+    let credential_finalization = CredentialFinalization::<DefaultCipherSuite>::deserialize(
+        &payload.ke3_bytes,
+    )
+    .map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("invalid KE3 packet signature structure: {}", e),
+        )
+    })?;
 
     let server_login_finish_result = login_state
         .finish(credential_finalization, ServerLoginParameters::default())

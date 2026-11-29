@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::Extension;
 use axum::http::StatusCode;
-use axum::Json;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use crate::accounting::jwt::Role;
 use crate::ADMIN_TOKEN;
 use crate::AppState;
+use crate::accounting::jwt::Role;
 
 #[derive(Deserialize)]
 pub struct PromoteAdminRequest {

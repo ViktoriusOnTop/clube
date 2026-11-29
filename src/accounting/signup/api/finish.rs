@@ -1,11 +1,11 @@
-use crate::accounting::jwt::{create_jwt, Role};
-use std::sync::Arc;
-use axum::{Extension, Json};
+use crate::AppState;
+use crate::accounting::account::{AccountCreation, DefaultCipherSuite};
+use crate::accounting::jwt::{Role, create_jwt};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use opaque_ke::{RegistrationUpload, ServerRegistration};
 use serde::{Deserialize, Serialize};
-use crate::accounting::account::{AccountCreation, DefaultCipherSuite};
-use crate::AppState;
+use std::sync::Arc;
 
 #[derive(Deserialize)]
 pub struct SignupFinishRequest {
@@ -32,7 +32,12 @@ pub async fn signup_finish(
         return Err((StatusCode::CONFLICT, "Email already registered".to_string()));
     }
     let reg_upload = RegistrationUpload::<DefaultCipherSuite>::deserialize(&request.upload_bytes)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid registration upload bytes: {}", e)))?;
+        .map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid registration upload bytes: {}", e),
+        )
+    })?;
 
     let server_registration = ServerRegistration::<DefaultCipherSuite>::finish(reg_upload);
 
@@ -57,14 +62,32 @@ pub async fn signup_finish(
         owned_clubs_ids: std::collections::HashSet::new(),
     };
 
-    let generated_id = state.accounts_db.create_account(new_account)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to create account: {}", e)))?;
+    let generated_id = state.accounts_db.create_account(new_account).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to create account: {}", e),
+        )
+    })?;
 
-    state.email_db.insert_emailid(&request.email, generated_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to index email: {}", e)))?;
+    state
+        .email_db
+        .insert_emailid(&request.email, generated_id)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to index email: {}", e),
+            )
+        })?;
 
-    state.username_db.insert_usernameid(&request.username, generated_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to index username: {}", e)))?;
+    state
+        .username_db
+        .insert_usernameid(&request.username, generated_id)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Failed to index username: {}", e),
+            )
+        })?;
 
     let jwt = create_jwt(generated_id, Role::Guest)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;

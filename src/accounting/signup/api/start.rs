@@ -1,10 +1,10 @@
-use std::sync::Arc;
-use axum::{Extension, Json};
+use crate::AppState;
+use crate::accounting::account::DefaultCipherSuite;
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use opaque_ke::{RegistrationRequest, ServerRegistration};
 use serde::{Deserialize, Serialize};
-use crate::accounting::account::DefaultCipherSuite;
-use crate::AppState;
+use std::sync::Arc;
 
 #[derive(Deserialize)]
 pub struct SignupStartRequest {
@@ -25,15 +25,27 @@ pub async fn signup_start(
         return Err((StatusCode::CONFLICT, "Username already exists".to_string()));
     }
 
-    let reg_request = RegistrationRequest::<DefaultCipherSuite>::deserialize(&request.request_bytes)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid serialization: {}", e)))?;
+    let reg_request = RegistrationRequest::<DefaultCipherSuite>::deserialize(
+        &request.request_bytes,
+    )
+    .map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid serialization: {}", e),
+        )
+    })?;
 
     let server_start_result = ServerRegistration::<DefaultCipherSuite>::start(
         &state.setup,
         reg_request,
         request.username.as_bytes(),
     )
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("OPAQUE start failed: {}", e)))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("OPAQUE start failed: {}", e),
+        )
+    })?;
 
     Ok(Json(SignupStartResponse {
         response_bytes: server_start_result.message.serialize().to_vec(),

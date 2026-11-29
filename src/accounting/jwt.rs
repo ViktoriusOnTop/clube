@@ -1,6 +1,6 @@
 use chrono::{Duration, Utc};
 use jsonwebtoken::{
-    decode, encode, errors::Error, Algorithm, DecodingKey, EncodingKey, Header, Validation,
+    Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode, errors::Error,
 };
 use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
@@ -38,11 +38,7 @@ pub fn create_jwt(user_id: u64, role: Role) -> Result<String, Error> {
 
 pub fn verify_jwt(token: &str) -> Result<Claims, Error> {
     let key = DecodingKey::from_secret(&get_jwt_bytes())?;
-    let token_data = decode::<Claims>(
-        token,
-        &key,
-        &Validation::new(Algorithm::HS256),
-    )?;
+    let token_data = decode::<Claims>(token, &key, &Validation::new(Algorithm::HS256))?;
 
     Ok(token_data.claims)
 }

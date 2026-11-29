@@ -1,4 +1,4 @@
-use crate::clubs::club::{Club, ClubCreation};
+use crate::clubs::club::{Club, ClubCreation, ClubPublic};
 use heed::byteorder::BigEndian;
 use heed::types::U64;
 use heed::{CommitOrAbort, Database, Env, EnvOpenOptions};
@@ -64,8 +64,28 @@ impl ClubsDB {
         let mut clubs = Vec::new();
         for entry in self.db.iter(&rtxn)? {
             let club = entry?.1;
-            if !club.is_approved {
+            if !club.is_approved && !club.is_rejected {
                 clubs.push(club);
+            }
+        }
+        clubs.sort_by_key(|club| club.created);
+        Ok(clubs)
+    }
+
+    pub fn public_clubs(&self) -> heed::Result<Vec<ClubPublic>> {
+        let rtxn = self.env.read_txn()?;
+        let mut clubs = Vec::new();
+        for entry in self.db.iter(&rtxn)? {
+            let club = entry?.1;
+            if club.is_approved && !club.is_rejected {
+                clubs.push(ClubPublic {
+                    id: club.id,
+                    created: club.created,
+                    name: club.name,
+                    about: club.about,
+                    owner_id: club.owner_id,
+                    member_ids: club.member_ids,
+                });
             }
         }
         clubs.sort_by_key(|club| club.created);
@@ -85,6 +105,23 @@ impl ClubsDB {
         club.approved_at = Some(now);
         club.approved_by = Some(approved_by);
         club.member_ids.extend(club.owner_id.iter().copied());
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
+    pub fn reject_club(&self, id: u64, rejected_by: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        club.is_rejected = true;
+        club.rejected_at = Some(now);
+        club.rejected_by = Some(rejected_by);
         self.db.put(&mut wtxn, &id, &club)?;
         wtxn.commit()?;
         Ok(Some(club))

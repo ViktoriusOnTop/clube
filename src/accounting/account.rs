@@ -44,12 +44,12 @@ pub struct Account {
     pub owned_clubs_ids: HashSet<u64>,
 }
 
-pub struct UsernameID{
+pub struct UsernameID {
     pub id: u64,
     pub username: String,
 }
 
-pub struct EmailID{
+pub struct EmailID {
     pub id: u64,
     pub email: String,
 }
@@ -81,7 +81,9 @@ pub struct AccountCreation {
 impl BytesEncode<'_> for Account {
     type EItem = Self;
 
-    fn bytes_encode(item: &Self::EItem) -> Result<Cow<'_, [u8]>, Box<dyn std::error::Error + Send + Sync>> {
+    fn bytes_encode(
+        item: &Self::EItem,
+    ) -> Result<Cow<'_, [u8]>, Box<dyn std::error::Error + Send + Sync>> {
         let config = bincode::config::standard();
         let bytes = bincode::serde::encode_to_vec(item, config)?;
         Ok(Cow::Owned(bytes))
@@ -91,7 +93,9 @@ impl BytesEncode<'_> for Account {
 impl<'a> BytesDecode<'a> for Account {
     type DItem = Self;
 
-    fn bytes_decode(bytes: &'a [u8]) -> Result<Self::DItem, Box<dyn std::error::Error + Send + Sync>> {
+    fn bytes_decode(
+        bytes: &'a [u8],
+    ) -> Result<Self::DItem, Box<dyn std::error::Error + Send + Sync>> {
         // Modern bincode 2.0 implementation
         let config = bincode::config::standard();
         let (account, _) = bincode::serde::decode_from_slice(bytes, config)?;
@@ -100,7 +104,7 @@ impl<'a> BytesDecode<'a> for Account {
 }
 
 impl AccountCreation {
-    pub fn into_account(self, id: u64) -> Account{
+    pub fn into_account(self, id: u64) -> Account {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()

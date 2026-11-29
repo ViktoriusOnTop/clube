@@ -51,6 +51,13 @@ impl ClubIdDB {
         wtxn.commit()
     }
 
+    pub fn remove_club_id(&self, name: &str) -> heed::Result<bool> {
+        let mut wtxn = self.env.write_txn()?;
+        let removed = self.db.delete(&mut wtxn, &normalise(name))?;
+        wtxn.commit()?;
+        Ok(removed)
+    }
+
     pub fn find_by_name(&self, name: &str) -> heed::Result<Option<u64>> {
         let rtxn = self.env.read_txn()?;
         self.db.get(&rtxn, &normalise(name))

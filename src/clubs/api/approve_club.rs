@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::Extension;
 use axum::http::StatusCode;
-use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use crate::accounting::handler::AuthAdmin;
 use crate::AppState;
+use crate::accounting::handler::AuthAdmin;
 
 #[derive(Deserialize)]
 pub struct ApproveClubRequest {
@@ -39,6 +39,10 @@ pub async fn approve_club(
 
     if club.is_approved {
         return Err((StatusCode::CONFLICT, "Club is already approved".to_string()));
+    }
+
+    if club.is_rejected {
+        return Err((StatusCode::CONFLICT, "Club is rejected".to_string()));
     }
 
     let approved = state

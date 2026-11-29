@@ -1,6 +1,6 @@
-use crate::accounting::jwt::{verify_jwt, Role};
+use crate::accounting::jwt::{Role, verify_jwt};
 use axum::extract::FromRequestParts;
-use axum::http::{header::AUTHORIZATION, request::Parts, StatusCode};
+use axum::http::{StatusCode, header::AUTHORIZATION, request::Parts};
 
 pub struct AuthUser {
     pub user_id: u64,

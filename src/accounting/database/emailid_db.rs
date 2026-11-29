@@ -31,13 +31,14 @@ impl EmailIdDB {
         };
 
         let wtxn = env.write_txn()?;
-        let db = env.create_databases_and_commit(wtxn, |wdo, wtxn| {
-            wdo.database_options()
-                .types::<Str, U64<BigEndian>>()
-                .name("email-to-id")
-                .create(wtxn)
-                .map(CommitOrAbort::<_, ()>::Commit)
-        })?
+        let db = env
+            .create_databases_and_commit(wtxn, |wdo, wtxn| {
+                wdo.database_options()
+                    .types::<Str, U64<BigEndian>>()
+                    .name("email-to-id")
+                    .create(wtxn)
+                    .map(CommitOrAbort::<_, ()>::Commit)
+            })?
             .unwrap_commit();
         Ok(Self { env, db })
     }

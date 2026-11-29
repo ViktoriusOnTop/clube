@@ -1,18 +1,20 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use axum::Json;
 use axum::extract::Extension;
 use axum::http::StatusCode;
-use axum::Json;
 use serde::{Deserialize, Serialize};
 
+use crate::AppState;
 use crate::accounting::handler::AuthUser;
 use crate::clubs::club::ClubCreation;
-use crate::AppState;
 
 #[derive(Deserialize)]
 pub struct CreateClubRequest {
     pub name: String,
+    #[serde(default)]
+    pub about: String,
 }
 
 #[derive(Serialize)]
@@ -27,6 +29,7 @@ pub async fn create_club(
     Json(request): Json<CreateClubRequest>,
 ) -> Result<(StatusCode, Json<CreateClubResponse>), (StatusCode, String)> {
     let name = validate_club_name(&request.name)?;
+    let about = validate_club_about(&request.about)?;
 
     match state.clubid_db.find_by_name(&name) {
         Ok(Some(_)) => {
@@ -45,6 +48,7 @@ pub async fn create_club(
         .clubs_db
         .create_club(ClubCreation {
             name: name.clone(),
+            about,
             owner_id: HashSet::from([user.user_id]),
         })
         .map_err(|e| {
@@ -54,16 +58,19 @@ pub async fn create_club(
             )
         })?;
 
-    state.clubid_db.insert_club_id(&name, club_id).map_err(|e| {
-        if matches!(e, heed::Error::Mdb(heed::MdbError::KeyExist)) {
-            (StatusCode::CONFLICT, "Club name already taken".to_string())
-        } else {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to index club name: {}", e),
-            )
-        }
-    })?;
+    state
+        .clubid_db
+        .insert_club_id(&name, club_id)
+        .map_err(|e| {
+            if matches!(e, heed::Error::Mdb(heed::MdbError::KeyExist)) {
+                (StatusCode::CONFLICT, "Club name already taken".to_string())
+            } else {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Failed to index club name: {}", e),
+                )
+            }
+        })?;
 
     match state.accounts_db.add_owned_club(user.user_id, club_id) {
         Ok(true) => {}
@@ -97,10 +104,10 @@ fn validate_club_name(raw: &str) -> Result<String, (StatusCode, String)> {
         ));
     }
 
-    if name.chars().count() > 48 {
+    if name.chars().count() > 100 {
         return Err((
             StatusCode::BAD_REQUEST,
-            "Club name must be at most 48 characters".to_string(),
+            "Club name must be at most 100 characters".to_string(),
         ));
     }
 
@@ -115,4 +122,15 @@ fn validate_club_name(raw: &str) -> Result<String, (StatusCode, String)> {
     }
 
     Ok(name.to_string())
+}
+
+fn validate_club_about(raw: &str) -> Result<String, (StatusCode, String)> {
+    if raw.chars().count() > 10_000 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Club about must be at most 10000 characters".to_string(),
+        ));
+    }
+
+    Ok(raw.to_string())
 }

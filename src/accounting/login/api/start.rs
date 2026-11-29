@@ -1,11 +1,11 @@
-use std::sync::Arc;
-use axum::{Extension, Json};
-use axum::http::StatusCode;
-use opaque_ke::{CredentialRequest, ServerLogin, ServerLoginParameters};
-use opaque_ke::argon2::password_hash::rand_core::OsRng;
-use crate::accounting::account::DefaultCipherSuite;
-use serde::{Deserialize, Serialize};
 use crate::AppState;
+use crate::accounting::account::DefaultCipherSuite;
+use axum::http::StatusCode;
+use axum::{Extension, Json};
+use opaque_ke::argon2::password_hash::rand_core::OsRng;
+use opaque_ke::{CredentialRequest, ServerLogin, ServerLoginParameters};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 #[derive(Deserialize)]
 pub struct LoginStartRequest {
@@ -35,11 +35,24 @@ pub async fn login_start(
     let account = state
         .accounts_db
         .find_account(user_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB read failed: {}", e)))?
-        .ok_or((StatusCode::NOT_FOUND, "Account profile data missing".to_string()))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("DB read failed: {}", e),
+            )
+        })?
+        .ok_or((
+            StatusCode::NOT_FOUND,
+            "Account profile data missing".to_string(),
+        ))?;
 
-    let credential_request = CredentialRequest::<DefaultCipherSuite>::deserialize(&request.ke1_bytes)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid KE1 packet: {}", e)))?;
+    let credential_request =
+        CredentialRequest::<DefaultCipherSuite>::deserialize(&request.ke1_bytes).map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid KE1 packet: {}", e),
+            )
+        })?;
 
     let server_login_start_result = ServerLogin::start(
         &mut rng,
@@ -49,7 +62,12 @@ pub async fn login_start(
         request.identifier.as_bytes(),
         ServerLoginParameters::default(),
     )
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("OPAQUE login init failed: {}", e)))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("OPAQUE login init failed: {}", e),
+        )
+    })?;
 
     let login_id = rand::random::<u64>().to_string();
     state.ongoing_logins.lock().unwrap().insert(

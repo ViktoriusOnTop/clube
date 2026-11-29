@@ -2,7 +2,7 @@ use std::sync::Arc;
 use axum::{Extension, Json};
 use axum::http::StatusCode;
 use opaque_ke::{RegistrationUpload, ServerRegistration};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use crate::accounting::account::{AccountCreation, DefaultCipherSuite};
 use crate::AppState;
 
@@ -14,10 +14,16 @@ pub struct SignupFinishRequest {
     pub upload_bytes: Vec<u8>,
 }
 
+#[derive(Serialize)]
+pub struct SignupFinishResponse {
+    pub jwt: String,
+    pub response: String,
+}
+
 pub async fn signup_finish(
     Extension(state): Extension<Arc<AppState>>,
-   Json(request): Json<SignupFinishRequest>,
-) -> anyhow::Result<Json<String>, (StatusCode, String)>{
+    Json(request): Json<SignupFinishRequest>,
+) -> Result<Json<SignupFinishResponse>, (StatusCode, String)> {
     if let Ok(Some(_)) = state.username_db.find_by_username(&request.username) {
         return Err((StatusCode::CONFLICT, "Username already taken".to_string()));
     }
@@ -59,5 +65,12 @@ pub async fn signup_finish(
     state.username_db.insert_usernameid(&request.username, generated_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to index username: {}", e)))?;
 
-    Ok(Json("Signup successful".to_string()))
+    let jwt = create_jwt(generated_id, &request.email)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let response = SignupFinishResponse {
+        jwt,
+        response: "Signup successful".to_string(),
+    };
+    Ok(Json(response))
 }

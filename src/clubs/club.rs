@@ -29,7 +29,7 @@ impl ClubCreation {
             .unwrap_or_default()
             .as_secs();
 
-        let member_ids = self.owner_id.clone();
+        let member_ids = HashSet::new();
 
         Club {
             id,

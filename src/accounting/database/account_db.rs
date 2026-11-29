@@ -4,6 +4,7 @@ use heed::types::U64;
 use heed::{CommitOrAbort, Database, Env, EnvOpenOptions, PutFlags};
 use std::fs;
 use std::path::PathBuf;
+use crate::accounting::jwt::Role;
 
 pub struct AccountsDB {
     pub(crate) env: Env,
@@ -53,7 +54,6 @@ impl AccountsDB {
         Ok(id)
     }
 
-
     pub fn add_owned_club(&self, user_id: u64, club_id: u64) -> heed::Result<bool> {
         let mut wtxn = self.env.write_txn()?;
         let Some(mut account) = self.db.get(&wtxn, &user_id)? else {
@@ -65,8 +65,34 @@ impl AccountsDB {
         Ok(true)
     }
 
+    pub fn add_joined_club(&self, user_id: u64, club_id: u64) -> heed::Result<bool> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut account) = self.db.get(&wtxn, &user_id)? else {
+            return Ok(false);
+        };
+        account.joined_clubs_ids.insert(club_id);
+        self.db.put(&mut wtxn, &user_id, &account)?;
+        wtxn.commit()?;
+        Ok(true)
+    }
+
     pub fn find_account(&self, id: u64) -> heed::Result<Option<Account>> {
         let rtxn = self.env.read_txn()?;
         self.db.get(&rtxn, &id)
+    }
+
+    pub fn set_role(&self, user_id: u64, role: Role) -> heed::Result<bool> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut account) = self.db.get(&wtxn, &user_id)? else {
+            return Ok(false);
+        };
+        account.role = role;
+        account.updated_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        self.db.put(&mut wtxn, &user_id, &account)?;
+        wtxn.commit()?;
+        Ok(true)
     }
 }

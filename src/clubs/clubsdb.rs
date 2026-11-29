@@ -84,6 +84,7 @@ impl ClubsDB {
         club.is_approved = true;
         club.approved_at = Some(now);
         club.approved_by = Some(approved_by);
+        club.member_ids.extend(club.owner_id.iter().copied());
         self.db.put(&mut wtxn, &id, &club)?;
         wtxn.commit()?;
         Ok(Some(club))

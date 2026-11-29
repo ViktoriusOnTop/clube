@@ -13,7 +13,6 @@ use crate::clubs::clubsdb::ClubsDB;
 use crate::clubs::api::approve_club::approve_club;
 use crate::clubs::api::clubs_to_approve::clubs_to_approve;
 use axum::routing::{get, post};
-use axum::routing::post;
 use axum::{Extension, Router};
 use axum_governor::{nz, GovernorConfigBuilder, GovernorLayer, PeerIp, Quota};
 use opaque_ke::{ServerLogin, ServerSetup};
@@ -23,6 +22,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::net::TcpListener;
 use tokio::sync::OnceCell;
+use crate::accounting::admin::promote_admin;
 
 static ADMIN_TOKEN: OnceLock<String> = OnceLock::new();
 
@@ -103,21 +103,29 @@ async fn main() {
         ongoing_logins: Mutex::new(HashMap::new()),
     };
 
-    let signup_governor = GovernorConfigBuilder::default()
+    let governor = GovernorConfigBuilder::default()
         .with_extractor(PeerIp::default())
         .expect_connect_info()
         .quota_default(Quota::requests_per_second(nz!(2u32)))
         .finish()
         .unwrap();
+    let promote = GovernorConfigBuilder::default()
+        .with_extractor(PeerIp::default())
+        .expect_connect_info()
+        .quota_default(Quota::requests_per_hour(nz!(2u32)))
+        .finish()
+        .unwrap();
     let app = Router::new()
+        .route("/api/admin/promote", post(promote_admin))
+        .layer(GovernorLayer::new(promote))
         .route("/api/signup/start", post(signup_start))
         .route("/api/signup/finish", post(signup_finish))
         .route("/api/clubs/create", post(create_club))
         .route("/api/clubs/pending", get(clubs_to_approve))
-        .route("/api/clubs/approve", post(approve_club))
         .route("/auth/login/start", post(login_start))
         .route("/auth/login/finish", post(login_finish))
-        .layer(GovernorLayer::new(signup_governor))
+        .layer(GovernorLayer::new(governor))
+        .route("/api/clubs/approve", post(approve_club))
         .layer(Extension(Arc::new(state)));
 
     let listener = match TcpListener::bind("0.0.0.0:12212").await {

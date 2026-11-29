@@ -4,3 +4,4 @@ pub mod handler;
 pub mod database;
 pub mod account;
 pub mod jwt;
+pub mod admin;

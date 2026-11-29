@@ -52,6 +52,18 @@ pub async fn approve_club(
         })?
         .ok_or((StatusCode::NOT_FOUND, "Club not found".to_string()))?;
 
+    for owner_id in approved.owner_id.iter().copied() {
+        state
+            .accounts_db
+            .add_joined_club(owner_id, approved.id)
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Failed to update account: {}", e),
+                )
+            })?;
+    }
+
     Ok(Json(ApproveClubResponse {
         club_id: approved.id,
         name: approved.name,

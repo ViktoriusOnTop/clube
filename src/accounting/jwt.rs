@@ -1,38 +1,46 @@
-pub enum Role{
+use chrono::{Duration, Utc};
+use jsonwebtoken::{
+    decode, encode, errors::Error, Algorithm, DecodingKey, EncodingKey, Header, Validation,
+};
+use rand_core::{OsRng, RngCore};
+use serde::{Deserialize, Serialize};
+use std::fs;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Role {
     Admin = 1,
     Member = 2,
-    Guest = 3
+    Guest = 3,
 }
 
-pub struct Claims{
-    pub sub: i64,
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Claims {
+    pub sub: u64,
     pub role: Role,
     pub exp: usize,
 }
 
-pub fn create_jwt(user: i64, role: Role, secret: &[u8]) -> Result<String, Error> {
+pub fn create_jwt(user_id: u64, role: Role) -> Result<String, Error> {
     let expiration = Utc::now()
         .checked_add_signed(Duration::hours(168))
         .expect("valid timestamp")
         .timestamp() as usize;
 
     let claims = Claims {
-        sub: user_id.to_owned(),
-        role: role.to_owned(),
+        sub: user_id,
+        role,
         exp: expiration,
     };
 
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret),
-    )
+    let key = EncodingKey::from_secret(&get_jwt_bytes())?;
+    encode(&Header::default(), &claims, &key)
 }
 
-pub fn verify_jwt(token: &str, secret: &[u8]) -> Result<Claims, Error> {
+pub fn verify_jwt(token: &str) -> Result<Claims, Error> {
+    let key = DecodingKey::from_secret(&get_jwt_bytes())?;
     let token_data = decode::<Claims>(
         token,
-        &DecodingKey::from_secret(get_jwt_bytes()),
+        &key,
         &Validation::new(Algorithm::HS256),
     )?;
 

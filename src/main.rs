@@ -1,22 +1,26 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use axum::{Extension, Router};
-use axum::routing::post;
-use axum_governor::{nz, GovernorConfigBuilder, PeerIp, Quota, GovernorLayer};
-use opaque_ke::argon2::password_hash::rand_core::OsRng;
-use opaque_ke::{ServerLogin, ServerSetup};
-use tokio::net::TcpListener;
-use tokio::sync::OnceCell;
 use crate::accounting::account::DefaultCipherSuite;
 use crate::accounting::database::account_db::AccountsDB;
 use crate::accounting::database::emailid_db::EmailIdDB;
 use crate::accounting::database::usernameid_db::UsernameIdDB;
+use crate::accounting::jwt::Role;
 use crate::accounting::login::api::finish::login_finish;
 use crate::accounting::login::api::start::login_start;
 use crate::accounting::signup::api::finish::signup_finish;
 use crate::accounting::signup::api::start::signup_start;
 use crate::clubs::clubiddb::ClubIdDB;
 use crate::clubs::clubsdb::ClubsDB;
+use axum::routing::post;
+use axum::{Extension, Router};
+use axum_governor::{nz, GovernorConfigBuilder, GovernorLayer, PeerIp, Quota};
+use opaque_ke::{ServerLogin, ServerSetup};
+use rand_core::{OsRng, RngCore};
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+use tokio::net::TcpListener;
+use tokio::sync::OnceCell;
+
+static ADMIN_TOKEN: OnceLock<String> = OnceLock::new();
 
 static ACCOUNTS_DB: OnceCell<AccountsDB> = OnceCell::const_new();
 static EMAILID_DB: OnceCell<EmailIdDB> = OnceCell::const_new();
@@ -34,32 +38,39 @@ struct AppState {
     clubs_db: Arc<ClubsDB>,
     clubid_db: Arc<ClubIdDB>,
     setup: Arc<ServerSetup<DefaultCipherSuite>>,
-    ongoing_logins: Mutex<HashMap<String, ServerLogin<DefaultCipherSuite>>>,
+    pub ongoing_logins: Mutex<HashMap<String, (ServerLogin<DefaultCipherSuite>, u64, Role)>>,
 }
 
 #[tokio::main]
 async fn main() {
-    ACCOUNTS_DB.get_or_init(|| async {
-        AccountsDB::new().expect("failed to initialize accounts database")
-    }).await;
-    EMAILID_DB.get_or_init(|| async {
-        EmailIdDB::new().expect("failed to initialize email database")
-    }).await;
-    USERNAMEID_DB.get_or_init(|| async {
-        UsernameIdDB::new().expect("failed to initialize username database")
-    }).await;
-    CLUBS_DB.get_or_init(|| async {
-        ClubsDB::new().expect("failed to initialize clubs database")
-    }).await;
-    CLUBID_DB.get_or_init(|| async {
-        ClubIdDB::new().expect("failed to initialize clubid database")
-    }).await;
+    ACCOUNTS_DB
+        .get_or_init(|| async {
+            AccountsDB::new().expect("failed to initialize accounts database")
+        })
+        .await;
+    EMAILID_DB
+        .get_or_init(|| async { EmailIdDB::new().expect("failed to initialize email database") })
+        .await;
+    USERNAMEID_DB
+        .get_or_init(|| async {
+            UsernameIdDB::new().expect("failed to initialize username database")
+        })
+        .await;
+    CLUBS_DB
+        .get_or_init(|| async { ClubsDB::new().expect("failed to initialize clubs database") })
+        .await;
+    CLUBID_DB
+        .get_or_init(|| async {
+            ClubIdDB::new().expect("failed to initialize clubid database")
+        })
+        .await;
+    ADMIN_TOKEN.get_or_init(make_admin_token);
 
-    let acc_db_ref = ACCOUNTS_DB.get().expect("database was never initialized... thats wierd. time for another 10 hour session of banging my head against the desk to fix this :P");
-    let emailid_db_ref = EMAILID_DB.get().expect("database was never initialized... thats wierd. time for another 10 hour session of banging my head against the desk to fix this :P");
-    let userid_db_ref = USERNAMEID_DB.get().expect("database was never initialized... thats wierd. time for another 10 hour session of banging my head against the desk to fix this :P");
-    let clubs_db_ref = CLUBS_DB.get().expect("database was never initialized... thats wierd. time for another 10 hour session of banging my head against the desk to fix this :P");
-    let clubid_db_ref = CLUBID_DB.get().expect("database was never initialized... thats wierd. time for another 10 hour session of banging my head against the desk to fix this :P");
+    let acc_db_ref = ACCOUNTS_DB.get().expect("database was never initialized");
+    let emailid_db_ref = EMAILID_DB.get().expect("database was never initialized");
+    let userid_db_ref = USERNAMEID_DB.get().expect("database was never initialized");
+    let clubs_db_ref = CLUBS_DB.get().expect("database was never initialized");
+    let clubid_db_ref = CLUBID_DB.get().expect("database was never initialized");
 
     let server_setup = get_server_setup();
 
@@ -122,9 +133,25 @@ fn get_server_setup() -> ServerSetup<DefaultCipherSuite> {
     let home_dir = home::home_dir().expect("could not find home directory =[");
     let key_dir = home_dir.join(".clubs/accounting/server_setup/key");
     if key_dir.exists() {
-        std::fs::read(key_dir).expect("failed to read server_setup key").into()
+        let bytes = std::fs::read(key_dir).expect("failed to read server_setup key");
+        ServerSetup::<DefaultCipherSuite>::deserialize(&bytes)
+            .expect("failed to deserialize server_setup key")
     } else {
         let mut rng = OsRng;
-        ServerSetup::<DefaultCipherSuite>::new(&mut rng)
+        let setup = ServerSetup::<DefaultCipherSuite>::new(&mut rng);
+        if let Some(parent) = key_dir.parent() {
+            std::fs::create_dir_all(parent).expect("failed to create server_setup directory");
+        }
+        std::fs::write(&key_dir, setup.serialize()).expect("failed to write server_setup key");
+        setup
     }
+}
+
+fn make_admin_token() -> String {
+    let mut key = [0u8; 256];
+    OsRng.fill_bytes(&mut key);
+    let hash = Sha256::digest(&key);
+    let hex_hash: String = hash.iter().map(|b| format!("{:02x}", b)).collect();
+    println!("admin-token is {} :0", hex_hash);
+    hex_hash
 }

@@ -54,7 +54,7 @@ pub async fn login_start(
     let login_id = rand::random::<u64>().to_string();
     state.ongoing_logins.lock().unwrap().insert(
         login_id.clone(),
-        (server_login_start_result.state, user_id, account.email),
+        (server_login_start_result.state, user_id, account.role),
     );
 
     Ok(Json(LoginStartResponse {

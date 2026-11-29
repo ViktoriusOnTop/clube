@@ -1,3 +1,4 @@
+use crate::accounting::jwt::{create_jwt, Role};
 use std::sync::Arc;
 use axum::{Extension, Json};
 use axum::http::StatusCode;
@@ -65,7 +66,7 @@ pub async fn signup_finish(
     state.username_db.insert_usernameid(&request.username, generated_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Failed to index username: {}", e)))?;
 
-    let jwt = create_jwt(generated_id, &request.email)
+    let jwt = create_jwt(generated_id, Role::Guest)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = SignupFinishResponse {

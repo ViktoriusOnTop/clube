@@ -44,16 +44,15 @@ impl AccountsDB {
     pub fn create_account(&self, account: AccountCreation) -> heed::Result<u64> {
         let mut wtxn = self.env.write_txn()?;
 
-        let explicit_id = account.id.is_some();
-        let id = self.db.last(&wtxn)?.map_or(0, |(last_id, _)| last_id + 1);
-
+        let id = self.db.last(&wtxn)?.map_or(1, |(last_id, _)| last_id + 1);
         let account = account.into_account(id);
 
-        self.db.put(&mut wtxn, &id, &account)?;
+        self.db.put_with_flags(&mut wtxn, PutFlags::NO_OVERWRITE, &id, &account)?;
 
         wtxn.commit()?;
         Ok(id)
     }
+
 
     pub fn find_account(&self, id: u64) -> heed::Result<Option<Account>> {
         let rtxn = self.env.read_txn()?;

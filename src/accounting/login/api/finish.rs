@@ -1,10 +1,11 @@
-use std::sync::Arc;
-use axum::{Extension, Json};
+use crate::accounting::account::DefaultCipherSuite;
+use crate::accounting::jwt::create_jwt;
+use crate::AppState;
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use opaque_ke::{CredentialFinalization, ServerLoginParameters};
 use serde::{Deserialize, Serialize};
-use crate::accounting::account::DefaultCipherSuite;
-use crate::AppState;
+use std::sync::Arc;
 
 #[derive(Deserialize)]
 pub struct LoginFinishRequest {
@@ -22,7 +23,7 @@ pub async fn login_finish(
     Extension(state): Extension<Arc<AppState>>,
     Json(payload): Json<LoginFinishRequest>,
 ) -> Result<Json<LoginFinishResponse>, (StatusCode, String)> {
-    let (login_state, user_id, email) = state
+    let (login_state, user_id, role) = state
         .ongoing_logins
         .lock()
         .unwrap()
@@ -49,7 +50,7 @@ pub async fn login_finish(
 
     let _session_key = server_login_finish_result.session_key;
 
-    let jwt = create_jwt(user_id, &email)
+    let jwt = create_jwt(user_id, role)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = LoginFinishResponse {

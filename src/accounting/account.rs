@@ -1,3 +1,4 @@
+use crate::Role;
 use heed::{BytesDecode, BytesEncode};
 use opaque_ke::argon2::Argon2;
 use opaque_ke::{ServerRegistration, ciphersuite::CipherSuite};
@@ -28,6 +29,8 @@ pub struct Account {
 
     pub email: String, //email
     pub is_email_verified: bool,
+
+    pub role: Role,
 
     pub phone_number: Option<String>, //phone
     pub is_phone_verified: Option<bool>,
@@ -106,6 +109,7 @@ impl AccountCreation {
             id,
             created_at: now,
             updated_at: now,
+            role: Role::Guest,
             last_login_at: self.last_login_at,
             display_name: self.display_name,
             username: self.username,

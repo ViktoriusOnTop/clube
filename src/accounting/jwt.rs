@@ -16,11 +16,13 @@ pub enum Role {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
     pub sub: u64,
+    #[serde(default)]
+    pub username: String,
     pub role: Role,
     pub exp: usize,
 }
 
-pub fn create_jwt(user_id: u64, role: Role) -> Result<String, Error> {
+pub fn create_jwt(user_id: u64, username: &str, role: Role) -> Result<String, Error> {
     let expiration = Utc::now()
         .checked_add_signed(Duration::hours(168))
         .expect("valid timestamp")
@@ -28,6 +30,7 @@ pub fn create_jwt(user_id: u64, role: Role) -> Result<String, Error> {
 
     let claims = Claims {
         sub: user_id,
+        username: username.to_string(),
         role,
         exp: expiration,
     };

@@ -83,6 +83,9 @@ impl ClubsDB {
                     created: club.created,
                     name: club.name,
                     about: club.about,
+                    location: club.location,
+                    times: club.times,
+                    categories: club.categories,
                     owner_id: club.owner_id,
                     member_ids: club.member_ids,
                 });
@@ -90,6 +93,84 @@ impl ClubsDB {
         }
         clubs.sort_by_key(|club| club.created);
         Ok(clubs)
+    }
+
+    pub fn join_club(&self, id: u64, user_id: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        club.member_ids.insert(user_id);
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
+    pub fn leave_club(&self, id: u64, user_id: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        club.member_ids.remove(&user_id);
+        club.admin_ids.remove(&user_id);
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
+    pub fn clubs_for_user(&self, user_id: u64) -> heed::Result<Vec<Club>> {
+        let rtxn = self.env.read_txn()?;
+        let mut clubs = Vec::new();
+        for entry in self.db.iter(&rtxn)? {
+            let club = entry?.1;
+            if club.owner_id.contains(&user_id) || club.member_ids.contains(&user_id) {
+                clubs.push(club);
+            }
+        }
+        clubs.sort_by_key(|club| club.created);
+        Ok(clubs)
+    }
+
+    pub fn remove_member(&self, id: u64, user_id: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        club.member_ids.remove(&user_id);
+        club.admin_ids.remove(&user_id);
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
+    pub fn promote_admin(&self, id: u64, user_id: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        club.admin_ids.insert(user_id);
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
+    pub fn set_details(
+        &self,
+        id: u64,
+        location: String,
+        times: Vec<String>,
+        categories: Vec<String>,
+    ) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        club.location = location;
+        club.times = times;
+        club.categories = categories;
+        self.db.put(&mut wtxn, &id, &club)?;
+        wtxn.commit()?;
+        Ok(Some(club))
     }
 
     pub fn approve_club(&self, id: u64, approved_by: u64) -> heed::Result<Option<Club>> {

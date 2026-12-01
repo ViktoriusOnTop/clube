@@ -4,6 +4,7 @@ use axum::http::{StatusCode, header::AUTHORIZATION, request::Parts};
 
 pub struct AuthUser {
     pub user_id: u64,
+    pub username: String,
     pub role: Role,
 }
 
@@ -52,6 +53,7 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthUser {
 
         Ok(AuthUser {
             user_id: claims.sub,
+            username: claims.username,
             role: claims.role,
         })
     }

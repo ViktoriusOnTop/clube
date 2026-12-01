@@ -49,7 +49,17 @@ pub async fn login_finish(
 
     let _session_key = server_login_finish_result.session_key;
 
-    let jwt = create_jwt(user_id, role)
+    let username = state
+        .accounts_db
+        .find_account(user_id)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        .ok_or((
+            StatusCode::UNAUTHORIZED,
+            "account no longer exists".to_string(),
+        ))?
+        .username;
+
+    let jwt = create_jwt(user_id, &username, role)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = LoginFinishResponse {

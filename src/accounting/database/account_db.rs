@@ -77,6 +77,17 @@ impl AccountsDB {
         Ok(true)
     }
 
+    pub fn remove_joined_club(&self, user_id: u64, club_id: u64) -> heed::Result<bool> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(mut account) = self.db.get(&wtxn, &user_id)? else {
+            return Ok(false);
+        };
+        account.joined_clubs_ids.remove(&club_id);
+        self.db.put(&mut wtxn, &user_id, &account)?;
+        wtxn.commit()?;
+        Ok(true)
+    }
+
     pub fn remove_owned_club(&self, user_id: u64, club_id: u64) -> heed::Result<bool> {
         let mut wtxn = self.env.write_txn()?;
         let Some(mut account) = self.db.get(&wtxn, &user_id)? else {

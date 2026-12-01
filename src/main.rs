@@ -8,9 +8,17 @@ use crate::accounting::login::api::finish::login_finish;
 use crate::accounting::login::api::start::login_start;
 use crate::accounting::signup::api::finish::signup_finish;
 use crate::accounting::signup::api::start::signup_start;
+use crate::accounting::username::get_username;
+use crate::chat::messagesdb::MessagesDB;
 use crate::clubs::api::approve_club::approve_club;
 use crate::clubs::api::clubs_to_approve::clubs_to_approve;
 use crate::clubs::api::deny_club::deny_club;
+use crate::clubs::api::join_club::join_club;
+use crate::clubs::api::leave_club::leave_club;
+use crate::clubs::api::my_clubs::my_clubs;
+use crate::clubs::api::promote_admin::promote_admin as promote_club_admin;
+use crate::clubs::api::remove_member::remove_member;
+use crate::clubs::api::set_club_details::set_club_details;
 use crate::clubs::api::public_clubs::public_clubs;
 use crate::clubs::api::create_club_request::create_club;
 use crate::clubs::clubiddb::ClubIdDB;
@@ -34,6 +42,7 @@ static EMAILID_DB: OnceCell<EmailIdDB> = OnceCell::const_new();
 static USERNAMEID_DB: OnceCell<UsernameIdDB> = OnceCell::const_new();
 static CLUBS_DB: OnceCell<ClubsDB> = OnceCell::const_new();
 static CLUBID_DB: OnceCell<ClubIdDB> = OnceCell::const_new();
+static MESSAGES_DB: OnceCell<MessagesDB> = OnceCell::const_new();
 
 pub mod accounting;
 pub mod chat;
@@ -45,6 +54,7 @@ struct AppState {
     username_db: Arc<UsernameIdDB>,
     clubs_db: Arc<ClubsDB>,
     clubid_db: Arc<ClubIdDB>,
+    messages_db: Arc<MessagesDB>,
     setup: Arc<ServerSetup<DefaultCipherSuite>>,
     pub ongoing_logins: Mutex<HashMap<String, (ServerLogin<DefaultCipherSuite>, u64, Role)>>,
 }
@@ -70,6 +80,9 @@ async fn main() {
     CLUBID_DB
         .get_or_init(|| async { ClubIdDB::new().expect("failed to initialize clubid database") })
         .await;
+    MESSAGES_DB
+        .get_or_init(|| async { MessagesDB::new().expect("failed to initialize messages database") })
+        .await;
     ADMIN_TOKEN.get_or_init(make_admin_token);
 
     let acc_db_ref = ACCOUNTS_DB.get().expect("database was never initialized");
@@ -77,6 +90,7 @@ async fn main() {
     let userid_db_ref = USERNAMEID_DB.get().expect("database was never initialized");
     let clubs_db_ref = CLUBS_DB.get().expect("database was never initialized");
     let clubid_db_ref = CLUBID_DB.get().expect("database was never initialized");
+    let messages_db_ref = MESSAGES_DB.get().expect("database was never initialized");
 
     let server_setup = get_server_setup();
 
@@ -100,6 +114,10 @@ async fn main() {
         clubid_db: Arc::new(ClubIdDB {
             env: clubid_db_ref.env.clone(),
             db: clubid_db_ref.db,
+        }),
+        messages_db: Arc::new(MessagesDB {
+            env: messages_db_ref.env.clone(),
+            db: messages_db_ref.db,
         }),
         setup: Arc::new(server_setup),
         ongoing_logins: Mutex::new(HashMap::new()),
@@ -132,6 +150,13 @@ async fn main() {
         .route("/api/clubs/approve", post(approve_club))
         .route("/api/clubs/deny", post(deny_club))
         .route("/api/clubs/public", get(public_clubs))
+        .route("/api/clubs/join", post(join_club))
+        .route("/api/clubs/leave", post(leave_club))
+        .route("/api/clubs/mine", get(my_clubs))
+        .route("/api/clubs/members/remove", post(remove_member))
+        .route("/api/clubs/members/promote", post(promote_club_admin))
+        .route("/api/clubs/details", post(set_club_details))
+        .route("/api/username", get(get_username))
         .layer(GovernorLayer::new(governor))
         .layer(Extension(state))
         .layer(socket_layer);

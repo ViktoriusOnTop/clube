@@ -89,7 +89,7 @@ pub async fn signup_finish(
             )
         })?;
 
-    let jwt = create_jwt(generated_id, Role::Guest)
+    let jwt = create_jwt(generated_id, &request.username, Role::Guest)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = SignupFinishResponse {

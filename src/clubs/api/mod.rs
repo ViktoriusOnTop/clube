@@ -1,5 +1,11 @@
 pub mod approve_club;
 pub mod clubs_to_approve;
 pub mod deny_club;
+pub mod join_club;
+pub mod leave_club;
+pub mod my_clubs;
+pub mod promote_admin;
+pub mod remove_member;
+pub mod set_club_details;
 pub mod public_clubs;
 pub mod create_club_request;

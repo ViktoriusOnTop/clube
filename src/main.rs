@@ -11,7 +11,11 @@ use crate::accounting::signup::api::start::signup_start;
 use crate::accounting::username::get_username;
 use crate::chat::messagesdb::MessagesDB;
 use crate::clubs::api::approve_club::approve_club;
+use crate::clubs::api::clear_applications::clear_applications;
+use crate::clubs::api::clear_pending::clear_pending;
+use crate::clubs::api::club_members::club_members;
 use crate::clubs::api::clubs_to_approve::clubs_to_approve;
+use crate::clubs::api::delete_announcement::delete_announcement;
 use crate::clubs::api::deny_club::deny_club;
 use crate::clubs::api::join_club::join_club;
 use crate::clubs::api::leave_club::leave_club;
@@ -153,7 +157,11 @@ async fn main() {
         .route("/api/clubs/join", post(join_club))
         .route("/api/clubs/leave", post(leave_club))
         .route("/api/clubs/mine", get(my_clubs))
+        .route("/api/clubs/members", post(club_members))
         .route("/api/clubs/members/remove", post(remove_member))
+        .route("/api/clubs/announcements/delete", post(delete_announcement))
+        .route("/api/clubs/applications/clear", post(clear_applications))
+        .route("/api/clubs/pending/clear", post(clear_pending))
         .route("/api/clubs/members/promote", post(promote_club_admin))
         .route("/api/clubs/details", post(set_club_details))
         .route("/api/username", get(get_username))

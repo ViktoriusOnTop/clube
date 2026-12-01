@@ -1,5 +1,9 @@
 pub mod approve_club;
+pub mod clear_applications;
+pub mod clear_pending;
+pub mod club_members;
 pub mod clubs_to_approve;
+pub mod delete_announcement;
 pub mod deny_club;
 pub mod join_club;
 pub mod leave_club;

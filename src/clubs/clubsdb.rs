@@ -191,6 +191,16 @@ impl ClubsDB {
         Ok(Some(club))
     }
 
+    pub fn delete_club(&self, id: u64) -> heed::Result<Option<Club>> {
+        let mut wtxn = self.env.write_txn()?;
+        let Some(club) = self.db.get(&wtxn, &id)? else {
+            return Ok(None);
+        };
+        self.db.delete(&mut wtxn, &id)?;
+        wtxn.commit()?;
+        Ok(Some(club))
+    }
+
     pub fn reject_club(&self, id: u64, rejected_by: u64) -> heed::Result<Option<Club>> {
         let mut wtxn = self.env.write_txn()?;
         let Some(mut club) = self.db.get(&wtxn, &id)? else {

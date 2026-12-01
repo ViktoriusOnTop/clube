@@ -84,6 +84,18 @@ impl MessagesDB {
         Ok(record)
     }
 
+    pub fn find_message(&self, id: u64) -> heed::Result<Option<ChatRecord>> {
+        let rtxn = self.env.read_txn()?;
+        self.db.get(&rtxn, &id)
+    }
+
+    pub fn delete_message(&self, id: u64) -> heed::Result<bool> {
+        let mut wtxn = self.env.write_txn()?;
+        let removed = self.db.delete(&mut wtxn, &id)?;
+        wtxn.commit()?;
+        Ok(removed)
+    }
+
     pub fn global_messages(&self, limit: usize) -> heed::Result<Vec<ChatRecord>> {
         self.collect(limit, |record| record.kind == ChatKind::Global)
     }

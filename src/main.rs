@@ -32,6 +32,7 @@ use axum::{Extension, Router};
 use axum_governor::{GovernorConfigBuilder, GovernorLayer, PeerIp, Quota, nz};
 use opaque_ke::{ServerLogin, ServerSetup};
 use socketioxide::SocketIo;
+use tower_http::cors::CorsLayer;
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -167,7 +168,8 @@ async fn main() {
         .route("/api/username", get(get_username))
         .layer(GovernorLayer::new(governor))
         .layer(Extension(state))
-        .layer(socket_layer);
+        .layer(socket_layer)
+        .layer(CorsLayer::permissive());
 
     let listener = match TcpListener::bind("0.0.0.0:12212").await {
         Ok(l) => l,

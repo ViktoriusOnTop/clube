@@ -145,7 +145,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/admin/promote", post(promote_admin))
-        .layer(GovernorLayer::new(promote))
+        // .layer(GovernorLayer::new(promote))
         .route("/api/signup/start", post(signup_start))
         .route("/api/signup/finish", post(signup_finish))
         .route("/api/clubs/create", post(create_club))
@@ -166,7 +166,7 @@ async fn main() {
         .route("/api/clubs/members/promote", post(promote_club_admin))
         .route("/api/clubs/details", post(set_club_details))
         .route("/api/username", get(get_username))
-        .layer(GovernorLayer::new(governor))
+        // .layer(GovernorLayer::new(governor))
         .layer(Extension(state))
         .layer(socket_layer)
         .layer(CorsLayer::permissive());
